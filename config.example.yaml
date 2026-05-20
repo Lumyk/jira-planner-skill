@@ -1,0 +1,105 @@
+# jira-planner — tenant configuration.
+#
+# Copy to config.local.yaml and fill in. `setup.md` can generate this for you
+# (run `/jira-planner setup`).
+#
+# config.local.yaml is gitignored — never commit a populated copy.
+
+# ─── Jira instance ──────────────────────────────────────────────────────────
+
+site: example.atlassian.net          # hostname only, no scheme
+cloudId: 00000000-0000-0000-0000-000000000000
+
+# ─── Projects ───────────────────────────────────────────────────────────────
+#
+# One entry per project key. The skill uses these for ticket creation, link
+# direction, and disambiguating "is this project A or B?" questions.
+
+projects:
+  EXAMPLE:
+    name: "Example Project"
+    role: "mobile"                   # free-text disambiguator: mobile|web|backend|...
+    issueTypes:
+      Bug: 10001                     # IDs from getJiraProjectIssueTypesMetadata
+      Task: 10002
+      Story: 10003
+      Epic: 10004
+      Subtask: 10005
+    customFields:
+      # Add one entry per project-specific custom field. Skill reads
+      # `id`, `type`, `required`, `options` to build create payloads.
+      ExampleField:
+        id: customfield_10100
+        type: multi-select           # multi-select | single-select | text | number
+        required: true
+        options:
+          OptionA: "10200"           # option IDs from getJiraIssueTypeMetaWithFields
+          OptionB: "10201"
+    automation:
+      # Document Jira automations the skill must work AROUND.
+      # If your instance has no such automation, leave the list empty.
+      summaryPrefixFromField: null   # e.g. ExampleField → automation prefixes [<value>] to summary
+      autoLabelsFromFields: []       # field names whose values populate labels[]
+      multiValueSplitsIssue: []      # multi-select fields where N values create N issues
+    epicGotchas:
+      # Some Jira instances reject `customfield_10014` / `epic_link` — use parent instead.
+      - field: customfield_10014
+        action: rejected_use_parent_instead
+    sampleLink:
+      # Reference example for "actor blocks recipient" semantics.
+      blocks: { actor: "EXAMPLE-1", recipient: "EXAMPLE-2" }
+
+# ─── Research repositories (optional) ───────────────────────────────────────
+#
+# Used by the new-task flow when the user picks research checkboxes.
+# Leave empty if you don't dispatch research subagents.
+
+researchRepos: []
+# Example:
+# researchRepos:
+#   - { app: Example, platform: iOS,     repo: org/repo-ios }
+#   - { app: Example, platform: Android, repo: org/repo-android }
+
+researchBaseDir: ~/Projects/jira-planner-research/
+
+# ─── API docs (optional) ────────────────────────────────────────────────────
+#
+# Used by the new-task flow to include an API section when relevant.
+
+apiDocs:
+  rest: {}                           # { name: url }
+  graphql: {}                        # { name: url }
+
+# ─── User-level preferences ─────────────────────────────────────────────────
+
+bodyLanguage: en                     # body-templates language: en | uk | ...
+defaultReporter: current             # 'current' (use authed Jira user) or specific accountId
+
+# ─── User overrides + persistent memory ─────────────────────────────────────
+#
+# This section is USER-OWNED. The skill READS it on every session start and
+# applies it where relevant, but never overwrites it without an explicit
+# confirmation. Add anything here that you want the skill to remember about
+# how YOU work.
+
+user:
+  # Fallback values used by the new-task flow when the user did not provide one.
+  defaults:
+    priority: null                   # null | Highest | High | Medium | Low | Lowest
+    assignee: null                   # null | 'current' (use authed Jira user) | specific accountId
+  # Free-text reminders the AI reads at session start and applies contextually
+  # during step 2 (clarify) or step 6 (build task). Use plain language.
+  # Examples (replace with your own — keep neutral, no secrets):
+  #   - "Mobile = <FieldA>=<ValueA> + <FieldB>=<ValueB>"        # alias-style
+  #   - "Always @-mention <user> on Bug create in <PROJECT_KEY>"
+  #   - "Regression bugs: append 'Worked in vX' to the body"
+  #   - "Performance work → link blocks <EPIC-KEY>"
+  notes: []
+
+# ─── Cached, skill-managed (do not hand-edit unless you know why) ───────────
+#
+# The skill rewrites this section as it learns. Format-stable, idempotent.
+
+cache:
+  lastVerified: null                 # ISO date of last full meta refresh
+  notes: []                          # skill-managed reminders (auto-discovery hints)
