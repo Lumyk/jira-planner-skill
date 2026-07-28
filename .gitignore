@@ -3,3 +3,5 @@ config.local.*
 *.bak
 *.backup
 *.backup-*
+*.bak-*
+node_modules/

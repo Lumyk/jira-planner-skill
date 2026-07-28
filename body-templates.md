@@ -11,12 +11,32 @@ Body skeletons for new tickets. Loaded by `process.md` step 6.
 - **Translate everything human-readable inside `{ ... }` braces**, including:
   - Enum values: `{Always / Sometimes / Once / Unknown}` → `{Immer / Manchmal / Einmalig / Unbekannt}`.
   - Wrapper words: `{one of: …}` → `{eine von: …}` (German example shown; same applies to any target language).
-  - Inline hint strings: `{if known}` → `{falls bekannt}`, `{if available}` → `{falls vorhanden}`, `{verbatim quote from user}` → `{wörtliches Zitat vom Nutzer}`, `{what should happen}` → `{was sollte passieren}`.
+  - Inline hint strings: `{if known}` → `{falls bekannt}`, `{verbatim quote from user}` → `{wörtliches Zitat vom Nutzer}`.
 - Use the most common professional register; not formal-stiff, not colloquial.
 - If `config.bodyLanguage == "en"` — emit verbatim, no translation step.
 - Field NAMES (the JSON keys in `customfield_*`) stay untranslated — only the human-readable LABELS in the body get translated.
 
-**Rule:** fill in ONLY what is actually known from the user's input or research. If something is unknown — omit that line entirely. NEVER invent or assume answers. Better to have 2 filled lines than 6 guessed ones.
+**Terminology rules:**
+
+- Labels are standard product/project-management vocabulary. Never invent synonyms for them — a reader who has worked in any product team must recognize every section without explanation.
+- **Gherkin keywords (`Given` / `When` / `Then`) stay in English regardless of body language.** Established practice; translating them breaks recognition.
+- Terms whose translation is not established render as translation + English term in parentheses.
+- Severity vs priority: severity is impact on the user, priority is order of work. When choosing priority, ask about impact — never "how important is this".
+
+**Rule — omit unknown:** fill in ONLY what is actually known from the user's input or research. If something is unknown — omit that line entirely. NEVER invent or assume answers — a missing actor, recipient, or reason is a question for the user (process step 5a), not a blank to fill with plausible guesses. Better to have 2 filled lines than 6 guessed ones.
+
+**Rule — omit redundant:** never include sections that carry no information:
+
+- **No Definition of Done.** It is team-wide and identical across tickets; per-ticket copies teach readers to skip that region of the body.
+- **No attachments/screenshots section.** Attachments are visible in the Jira UI; a body line pointing at them is noise.
+- **No process meta-commentary** (e.g. a paragraph explaining that the client proposed a solution and that it is not a requirement — the verbatim quote already shows the client's phrasing).
+- **Merge overlapping acceptance criteria.** Two criteria that a single test run would confirm together are one criterion.
+
+**Rule — AC are not test cases:** acceptance criteria are authored by the ticket author and describe observable outcomes in product language. Test cases are derived from AC by QA and do not belong in the ticket. AC written in code terms ("layer inserted below X") cannot be manually tested — rewrite them as what a person sees.
+
+**Rule — edge case bounding:** an edge case qualifies only if it **changes the required behavior** ("location permission not granted → the rest of the screen still renders"). Test-data variations ("many items on screen") belong to QA, not the ticket.
+
+**Rule — out-of-scope bounding:** list only what someone would plausibly have attempted or asked about. Listing things nobody would have done trains readers to skip the section.
 
 ## Canonical labels (English reference)
 
@@ -26,34 +46,32 @@ bug:
   expected: "📋 Expected behavior:"
   actual: "🐛 Actual behavior:"
   steps: "🔁 Steps to reproduce:"
-  screenshots: "📎 Screenshots or video:"
   environment: "📱 Environment:"
   env_app_version: "App version:"
   env_os: "Platform & OS version:"
   env_device: "Device:"
   env_email: "User email:"
-  frequency: "⚡ Frequency:"
-  freq_values: "Always / Sometimes / Once / Unknown"
-  prior_analysis: "🔍 Prior analysis (if research was done):"
+  reproducibility: "⚡ Reproducibility:"
+  repro_values: "Always / Sometimes / Once / Unknown"
 feature:
-  client_phrasing: "🗨️ How did the client phrase it?"
-  what: "🎯 What needs to be done?"
-  context: "🤔 Context / why is this needed?"
-  current_state: "🚧 Current state:"
-  impact: "📊 Expected impact:"
-  extras: "📌 Additional details:"
-  designer: "🎨 Information for designer:"
-  designer_difficulties: "Current difficulties:"
-  designer_workaround: "How the client works around it now:"
-  designer_examples: "Examples or references:"
-  designer_platform: "Platform specifics:"
+  user_story: "🎯 User story:"
+  original_request: "🗨️ Original request:"
+  context: "🤔 Context:"
+  success_metric: "📊 Success metric:"
+spec:
+  acceptance_criteria: "✅ Acceptance criteria:"
+  edge_cases: "⚠️ Edge cases:"
+  intended_change: "🔀 Intended behavior change:"
+  out_of_scope: "🚫 Out of scope:"
+  technical_context: "🧭 Technical context (non-binding):"
 task:
   original_request: "🗨️ Original request:"
   what: "🔧 What needs to be done?"
   risk: "⚠️ Risk if not done:"
   scope: "📐 Scope of changes:"
   scope_values: "One module / Several modules / Whole project"
-other:
+  verification: "✅ Verification:"
+spike:
   original_request: "🗨️ Original request:"
   open_questions: "❓ What needs to be clarified?"
   deliverable: "📝 Expected outcome:"
@@ -83,7 +101,7 @@ The Environment block below is client-app shaped (app version / OS / device). Fo
 {verbatim quote from user or client}
 
 {{LANG.bug.expected}}
-{what should happen}
+{observable behavior that should happen — product language, no code terms}
 
 {{LANG.bug.actual}}
 {what actually happens}
@@ -91,9 +109,24 @@ The Environment block below is client-app shaped (app version / OS / device). Fo
 {{LANG.bug.steps}}
 1. ...
 2. ...
+{MUST include the state/mode/data that makes the defect visible — the step whose absence
+gets the ticket closed as "not reproducible"}
 
-{{LANG.bug.screenshots}}
-{if available}
+{{LANG.spec.acceptance_criteria}}
+1. **{criterion title}**
+   **Given** {precondition} **When** {action} **Then** {observable outcome}
+2. ...
+{Gherkin or a flat checklist; observable outcomes only — see "AC are not test cases"}
+
+{{LANG.spec.edge_cases}}
+- {only states that change the required behavior — see bounding rule; omit section if none}
+
+{{LANG.spec.intended_change}}
+{ONLY when the fix alters behavior nobody asked about: state the change so a reviewer can
+approve or reject it before implementation. Omit the section entirely otherwise.}
+
+{{LANG.spec.out_of_scope}}
+- {only plausible adjacent work — see bounding rule; omit section if none}
 
 {{LANG.bug.environment}}
 {{LANG.bug.env_app_version}} {if known}
@@ -101,41 +134,54 @@ The Environment block below is client-app shaped (app version / OS / device). Fo
 {{LANG.bug.env_device}} {if known}
 {{LANG.bug.env_email}} {if provided}
 
-{{LANG.bug.frequency}} {one of: {{LANG.bug.freq_values}}}
+{{LANG.bug.reproducibility}} {one of: {{LANG.bug.repro_values}}}
 
-{{LANG.bug.prior_analysis}}
-{root cause, relevant code path, suggested fix direction}
+{{LANG.spec.technical_context}}
+{behavior-level research findings ONLY, in product language: which screens, modes, states
+are involved. NO file paths, NO line numbers, NO symbol names — code-level pointers go to
+the post-create comment (process step 13). Obeys the language contract in process.md step 4:
+non-binding lead-in, no imperatives, at most one clearly-optional suggestion. Omit if
+research produced nothing behavior-level.}
 ```
 
 ## Feature request (Story) template
 
 ```
-{{LANG.feature.client_phrasing}}
+{{LANG.feature.user_story}}
+{As a <role>, I want <goal>, so that <benefit>. The role comes from input or elicitation
+(process step 5a) — NEVER invented. No role established → this line is a blocking question,
+not a guess.}
+
+{{LANG.feature.original_request}}
 {verbatim quote}
 
-{{LANG.feature.what}}
-{concrete description}
-
 {{LANG.feature.context}}
-{why this matters, how it'll be used}
+{~2 sentences: why now, how it will be used. Not a dump of everything known.}
 
-{{LANG.feature.current_state}}
-{how it works now, what's missing}
+{{LANG.feature.success_metric}}
+{the observable number or behavior that tells us afterwards this worked — not an aspiration.
+"Support tickets about X drop", "the export file opens in Excel with correct areas", not
+"better UX".}
 
-{{LANG.feature.impact}}
-{what improves: time savings, better UX, analytics, etc.}
+{{LANG.spec.acceptance_criteria}}
+1. **{criterion title}**
+   **Given** {precondition} **When** {action} **Then** {observable outcome}
 
-{{LANG.feature.extras}}
-{references, related tasks, designs}
+{{LANG.spec.edge_cases}}
+- {only behavior-changing states; omit if none}
 
-{{LANG.feature.designer}}
-- {{LANG.feature.designer_difficulties}} {if known}
-- {{LANG.feature.designer_workaround}} {if known}
-- {{LANG.feature.designer_examples}} {if known}
-- {{LANG.feature.designer_platform}} {if known}
+{{LANG.spec.intended_change}}
+{ONLY when the feature alters existing behavior beyond the request; omit otherwise}
+
+{{LANG.spec.out_of_scope}}
+- {plausible adjacent work explicitly excluded — e.g. the other platform, related screens}
 ```
 
+Design requests (current difficulties, client's workaround, references, platform specifics) are NOT part of a development ticket — they belong to a design sub-task or the design-request flow. Do not add a designer section here.
+
 ## Technical debt (Task) template
+
+Tech debt has no user-visible behavior by definition, so Given/When/Then is artificial here. `Verification` replaces acceptance criteria: what proves nothing regressed.
 
 ```
 {{LANG.task.original_request}}
@@ -148,18 +194,26 @@ The Environment block below is client-app shaped (app version / OS / device). Fo
 {degradation, inability to update, complexity growth}
 
 {{LANG.task.scope}} {one of: {{LANG.task.scope_values}}}
+
+{{LANG.task.verification}}
+{what proves nothing regressed: which tests, which scenarios, which measurements}
+
+{{LANG.spec.out_of_scope}}
+- {tech debt is where scope creep is most common — bound it; omit if genuinely unbounded}
 ```
 
-## Other / Unknown (Task) template
+## Spike (Task) template
+
+A Spike is a time-boxed research ticket whose deliverable is an answer, document, prototype, or decision — not code. Acceptance criteria are deliberately absent: the deliverable IS the completion criterion.
 
 ```
-{{LANG.other.original_request}}
+{{LANG.spike.original_request}}
 {verbatim quote}
 
-{{LANG.other.open_questions}}
+{{LANG.spike.open_questions}}
 {open questions}
 
-{{LANG.other.deliverable}}
+{{LANG.spike.deliverable}}
 {deliverable: answer, document, prototype, decision}
 ```
 
@@ -174,6 +228,8 @@ The Environment block below is client-app shaped (app version / OS / device). Fo
 ```
 
 ## API section (add if API research was done)
+
+An endpoint contract is a requirement, not an implementation choice — it legitimately belongs in the body.
 
 REST:
 ```

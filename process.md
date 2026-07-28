@@ -1,4 +1,4 @@
-# Jira Planner — 12-step New-Task Process
+# Jira Planner — New-Task Process (steps 0-13)
 
 Loaded by `SKILL.md` on new-task intent. All tenant IDs (cloudId, customfield IDs, option IDs, project keys) come from `config.local.yaml`.
 
@@ -21,9 +21,11 @@ Pick the type per `transport.md` "Type Indicators → How to choose the type —
 
 Detect target project key from user input. If the key prefix is not in `config.projects`, ask the user which project to file under (offer the keys from config).
 
-## 2. Clarify
+## 2. Clarify — mechanical only
 
 Dynamic questions based on what's missing, not a fixed list. Use `AskUserQuestion` for choices (target project, custom field values, reporter). 2-4 questions max. Treat the user's equivalent of "skip" in `config.bodyLanguage` as a skip token.
+
+**Scope of this step: mechanical fields only** — target project, platform, required custom fields, reporter. Content questions (actor, acceptance criteria, edge cases, scope boundaries, success metric) do NOT belong here — they come at step 5a, AFTER research, so the codebase answers what it can first. Asking content questions before research wastes the user's answers on things the code already knows.
 
 **Scan `user.notes[]`** for entries whose subject overlaps with the current request (target project, issue type, custom field, body keyword). If any matches, surface each once with a one-line paraphrase ("Note from your config says: 'X'. Apply?"), and respect the answer for the rest of the session. Don't ask the same note twice.
 
@@ -37,15 +39,56 @@ Skip if user selects nothing.
 
 ## 4. Dispatch subagents
 
-Per `transport.md` "Subagent Dispatch" (repos, worktrees, dispatch rules). Bug + hypothesis → verify in code. Each agent writes to its own file under `docs/jira-planner/YYYY-MM-DD-<topic>/`.
+Per `transport.md` "Subagent Dispatch" (repos, worktrees, dispatch rules). Each agent writes to its own file under `docs/jira-planner/YYYY-MM-DD-<topic>/`.
+
+**Research contract — verify, don't prescribe.** Research answers questions about the task; it does not answer the task. Four legitimate outputs:
+
+1. **Requirement verification** (MANDATORY when the request references existing UI or behavior): check every referenced thing against the code. A requirement about something that does not exist gets removed from the draft and surfaced to the user — never written into the ticket unverified.
+2. **Edge-case discovery:** states that change the required behavior (permissions, empty data, mode switches) — become step-5a candidates for the user to confirm.
+3. **Side-effect discovery:** the likely fix area also affects behavior nobody asked about → becomes an `Intended behavior change` candidate the user decides on at step 5a. Never pick an approach silently.
+4. **Repro-condition discovery:** which modes/states make a defect visible → becomes the repro step that prevents a false "not reproducible" close.
+
+**Language contract for research findings** (applies to the `Technical context` body section AND the step-13 comment):
+
+- Fixed lead-in, stated verbatim: this is analysis to help the search, not a requirement; the implementation approach is the developer's decision.
+- **No imperatives.** "The ordering logic appears to live in the plot-rendering path" — acceptable. "Change the layer insertion to go below X" — forbidden.
+- At most **one suggestion**, explicitly framed as one possible direction, never as the expected one.
+- Acceptance criteria may never reference anything from research findings.
+- Body gets behavior-level findings only (product language: screens, modes, states). File paths, line numbers, symbol names go ONLY to the step-13 comment.
 
 ## 5. Research brief
 
-Present summary, discuss naturally. Follow-up questions if research revealed new info. One pass — don't loop.
+Present summary, discuss naturally. One pass — don't loop.
+
+## 5a. Elicitation gate — ask what only the user knows
+
+The target template's mandatory sections form a gap map. Fill it in this order: input → research → user. Never ask the user something the codebase already answered.
+
+- **Budget:** one `AskUserQuestion` round, at most 4 questions. A question survives only if some possible answer would change the ticket body — if every answer leads to the same text, drop it.
+- **Propose, don't interrogate:** for AC, edge cases, and scope, draft candidates from the requirement plus research findings and ask the user to confirm or correct. Open-ended questions are reserved for what cannot be drafted: the actor, the success metric, business priority.
+- **Never fabricate to fill a slot:** a missing actor, recipient, or reason is a question, not a blank for plausible guesses.
+
+Canonical question set, per gap:
+
+| Gap detected | Question shape |
+|---|---|
+| Request contains a solution, need is ambiguous | "The request asks for *\<solution\>*; the underlying need appears to be *\<restated need\>*. Correct?" |
+| Research found a side effect | "The fix will also change *\<Y\>*, which nobody asked for — accept as intended change / avoid / separate ticket?" |
+| Research found behavior-changing states | "These states may change the required behavior: *\<list\>*. Which must the ticket cover?" |
+| Adjacent work could be absorbed | "Does this include *\<adjacent X\>*? (goes to Out of scope if no)" |
+| Feature: no actor | "Who is this for — which role performs this?" |
+| Feature: no success metric | "What observable number or behavior will tell us this worked?" |
+| Bug: environment/reproducibility absent and not researchable | Direct ask, one line |
+
+**Stop condition:** every mandatory section is filled or explicitly marked unknown-and-accepted by the user. Then draft.
 
 ## 6. Build task
 
-Use the body skeletons in `body-templates.md`. Use cached IDs from `config.local.yaml` directly — **do NOT re-discover via `getJiraIssueTypeMetaWithFields`** unless a create call fails with `Field 'customfield_XXXXX' cannot be set` (then re-pull meta, write the missing/changed IDs back into `config.local.yaml` per SKILL.md "Self-updating config").
+Use the body skeletons in `body-templates.md`.
+
+**AC gate (warning):** a Bug or Feature draft without acceptance criteria does not proceed silently. Surface the omission with its concrete consequence — "no AC means QA tests its own interpretation of this ticket" — and continue only after the user explicitly confirms. Spike and Tech Debt are exempt (Spike's deliverable is its completion criterion; Tech Debt uses `Verification`).
+
+Use cached IDs from `config.local.yaml` directly — **do NOT re-discover via `getJiraIssueTypeMetaWithFields`** unless a create call fails with `Field 'customfield_XXXXX' cannot be set` (then re-pull meta, write the missing/changed IDs back into `config.local.yaml` per SKILL.md "Self-updating config").
 
 Infer fields:
 - Each custom field listed in `config.projects.<TARGET>.customFields`: derive value from user input or research; if not known and `required: true`, ask. Use **option IDs** from `config.projects.<TARGET>.customFields.<NAME>.options`, never value strings.
@@ -106,7 +149,7 @@ If found → strip from description, reference generically.
 
 ## 10. Self-review
 
-Before deliver:
+Before deliver — mechanical checks:
 - Body template from `body-templates.md`? Fields complete? Links only from input?
 - No "Description:" prefix? Estimate confirmed?
 - Title does NOT contain the automation prefix if `summaryPrefixFromField` is set?
@@ -114,6 +157,13 @@ Before deliver:
 - Every custom field marked `required: true` in config present in payload?
 - Option IDs used (not value strings) for every select field?
 - Security check passed? Research zip ready (if applicable)?
+
+Content checks:
+- Description free of file paths, line numbers, and symbol names? (They belong in the step-13 comment.)
+- AC present and phrased as observable behavior, not code? (Bug/Feature; if absent — was the step-6 warning confirmed?)
+- If the fix or feature changes behavior nobody requested — is that declared under `Intended behavior change`?
+- No Definition of Done, no attachments section, no process meta-commentary, no invented facts filling template slots?
+- Section labels match the canonical set in `body-templates.md` — no invented vocabulary?
 
 Fail → fix before deliver.
 
@@ -145,6 +195,14 @@ Confirm:
 
 - If the mismatch is explained by an entry under `config.projects.<TARGET>.automation` (doubled prefix from `summaryPrefixFromField`, extra labels from `autoLabelsFromFields`, ticket split from `multiValueSplitsIssue`) → **do NOT auto-patch.** `editJiraIssue` re-fires automation. Report the observed mutation to the user as expected behavior; leave the ticket as-is.
 - Otherwise (silent-drop) → patch via `editJiraIssue` with the same field shape and report the patched fields explicitly. Never silently fix and claim success.
+
+## 13. Technical-context comment — code-level findings
+
+Fires ONLY when step-4 research produced code-level findings (file paths, symbols, related past tickets). No findings → no comment; never post an empty ceremonial one.
+
+After step 12 verification, post a comment on the new ticket containing the code-level tier of the research: where the relevant logic lives, existing patterns in the codebase, related tickets. The comment obeys the step-4 language contract — non-binding lead-in verbatim, no imperatives, at most one clearly-optional suggestion. The developer decides; the comment only shortens their search.
+
+Format per `transport.md` "Comment Formatting". If the tenant requires ADF (check `user.notes[]`), build the ADF document and validate node types before posting.
 
 ---
 

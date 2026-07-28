@@ -160,6 +160,8 @@ The primary criterion is **what changes for the end user**, not the shape of the
 - *Code change that prepares the ground for a future feature* (e.g. "extract networking layer so we can add offline mode later") → **🔵 Tech Debt** unless the feature it enables ships in the same ticket.
 - *Bug fix that requires a refactor* → still **🔴 Bug**; the refactor is the means, not the goal.
 - *Visual polish with no functional change* (re-styling buttons, fixing alignment) — usually **🟢 Feature** (user sees it). If it's purely internal token rename with no visual diff — **🔵 Tech Debt**.
+- *No specification ever existed for this behavior* — "does it violate a requirement?" reads as *no*, which pulls genuine defects toward Feature. Resist that pull: if the behavior blocks a user task and nobody designed it that way, it is **still a 🔴 Bug** — a violation of an implicit requirement (IEEE 1044 calls this a requirements defect; still a defect). Heuristic: *would the implementer be surprised?* "We didn't think of that" → Bug. "That was intentional, we now want it different" → Feature (change request). A **regression** — previously working behavior broke — is always a Bug; use that word.
+- Why type discipline matters beyond taxonomy: type drives SLA and hotfix eligibility, release-note wording, defect metrics, and — where a client contract distinguishes them — who pays. Filing a defect as an improvement can mean billing a customer for our own omission.
 
 **Heuristic question:** *"If I described this ticket to a customer in a single sentence, would they care?"* — yes = Feature/Bug, no = Tech Debt.
 

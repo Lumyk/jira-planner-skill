@@ -46,7 +46,7 @@ The skill is configured per-tenant via `config.local.yaml` in this skill directo
 
 **Required reads after config gate:**
 - `transport.md` — MCP/acli matrix, ADF, link semantics, post-create verify.
-- `process.md` — 12-step new-task flow (load only on new-task intent).
+- `process.md` — new-task flow, steps 0-13 (load only on new-task intent).
 - `body-templates.md` — body skeletons (load only on new-task intent).
 - `user-notes.md` — `user.notes[]` matching mechanics (load only on new-task intent).
 
@@ -64,7 +64,7 @@ Decision rules + acli gotchas: `transport.md`.
 
 | User intent | What to do |
 |---|---|
-| **New task** — freeform problem/bug/feature → ticket. | Read `process.md` → follow 12-step flow (step 0 = transport detection + config load, step 12 = mandatory post-create verify). |
+| **New task** — freeform problem/bug/feature → ticket. | Read `process.md` → follow the step 0-13 flow (step 0 = transport detection + config load, step 12 = mandatory post-create verify, step 13 = technical-context comment when research produced code-level findings). |
 | **Comment** — add/edit on existing ticket. | `transport.md` → "Tool Preference Matrix" + "Comment Formatting". MCP `addCommentToJiraIssue` with `contentFormat: "markdown"` is the fast path. acli `comment create --body` does NOT parse Markdown — use `--body-adf body.json` for formatting on acli. |
 | **Transition** — change status. | `transport.md` row "Transition status". If you don't know the exact status name, list via MCP `getTransitionsForJiraIssue` (acli cannot list). |
 | **Link** — create issue link. | `transport.md` → "Issue Links". MCP `inwardIssue` = actor, `outwardIssue` = recipient; acli `--out` = actor, `--in` = recipient. |
