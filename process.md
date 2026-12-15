@@ -127,15 +127,22 @@ Also show type, all custom field values (resolved both to value name and option 
 
 The submitted summary is what the payload contains; the final summary is what the user sees. Never put the automation prefix into the payload itself.
 
-## 8. Estimate
+## 8. Estimate — HARD GATE
 
-If the user already supplied an estimate (in the request or during clarification), use it **verbatim** and skip the ×2 / `AskUserQuestion` loop — just confirm it's correct.
+**Deliver (step 11) is forbidden until the estimate is resolved.** "Resolved" means exactly one of:
+- a value that goes into `timetracking.originalEstimate`, or
+- the user explicitly chose "skip estimate" for THIS ticket (or said so in the request).
 
-If the user did NOT supply one, do a realistic ×2 breakdown and ask via `AskUserQuestion`: Keep / Adjust / Skip estimate (in `config.bodyLanguage`).
+Silence is not a skip. Auto mode does not skip this step. Creating an analog / sibling ticket does not skip this step.
+
+Resolution order:
+1. User supplied an estimate (in the request or during clarification) → use it **verbatim**, no `AskUserQuestion`.
+2. The ticket is a platform / app analog of an existing ticket (same summary on another platform, "make the same for X") → read the source ticket's `timetracking.originalEstimate` and propose it as the default in the `AskUserQuestion` below.
+3. Otherwise → do a realistic ×2 breakdown and ask via `AskUserQuestion`: Keep / Adjust / Skip estimate (in conversation language). One question may cover several tickets created in the same turn.
 
 Document which case you're in so the user can see whether you respected their input or estimated yourself.
 
-`timetracking.originalEstimate` accepts `30m` / `2h` / `1d` / `1w`.
+`timetracking.originalEstimate` accepts `30m` / `2h` / `1d` / `1w`. Put it in the create payload (step 11), not in a follow-up edit.
 
 ## 9. Security check
 
@@ -151,7 +158,8 @@ If found → strip from description, reference generically.
 
 Before deliver — mechanical checks:
 - Body template from `body-templates.md`? Fields complete? Links only from input?
-- No "Description:" prefix? Estimate confirmed?
+- No "Description:" prefix?
+- **Estimate resolved (step 8)?** Either `timetracking` is in the payload, or the user explicitly said skip for this ticket. Neither → STOP, go back to step 8. This is the check most often skipped in auto mode.
 - Title does NOT contain the automation prefix if `summaryPrefixFromField` is set?
 - Labels NOT manually set if `autoLabelsFromFields` is non-empty?
 - Every custom field marked `required: true` in config present in payload?
@@ -169,7 +177,7 @@ Fail → fix before deliver.
 
 ## 11. Deliver — preferred path: MCP one-shot
 
-`mcp__claude_ai_Atlassian__createJiraIssue` with `additional_fields` carrying priority + every `customfield_*` from `config.projects.<TARGET>.customFields` you chose + `timetracking` + `parent` (if epic). Use option IDs from `config.local.yaml`, not value strings. Use `contentFormat: "markdown"` so you submit markdown directly without authoring ADF. Then `createIssueLink` for each link (or `acli workitem link create` if `ACLI_AVAILABLE`).
+`mcp__claude_ai_Atlassian__createJiraIssue` with `additional_fields` carrying priority + every `customfield_*` from `config.projects.<TARGET>.customFields` you chose + `timetracking: {"originalEstimate": "<value>"}` (REQUIRED unless the user explicitly skipped in step 8) + `parent` (if epic). Use option IDs from `config.local.yaml`, not value strings. Use `contentFormat: "markdown"` so you submit markdown directly without authoring ADF. Then `createIssueLink` for each link (or `acli workitem link create` if `ACLI_AVAILABLE`).
 
 **Fallback path (acli):** only if MCP is unavailable. Write JSON to `/tmp/task.json` referencing `config.local.yaml` IDs, then `acli jira workitem create --from-json /tmp/task.json`. For ADF description, use a separate `--description-file` or include the ADF doc inline in the JSON.
 
@@ -186,7 +194,7 @@ Confirm:
 - `summary` starts with the automation prefix IF `summaryPrefixFromField` was applicable and the source field is populated.
 - `priority.name` matches submitted.
 - Every `customfield_*` you submitted is set with the matching option ID.
-- `timetracking.originalEstimateSeconds` non-zero (or matches expected duration).
+- `timetracking.originalEstimateSeconds` non-zero (or matches expected duration). Absent while an estimate was resolved in step 8 → silent-drop → patch via `editJiraIssue` and report.
 - `labels` contains the automation-populated values if `autoLabelsFromFields` was set.
 - Every link is present in `issuelinks`.
 - `parent.key` set if you submitted an epic/parent.

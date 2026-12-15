@@ -120,4 +120,5 @@ If a step reveals issue (secret leak, wrong field, missing required) → STOP. A
 | `acli search` parsed as `{issues:[…]}` | acli `search --json` returns a top-level array. Parse `d[0]`. |
 | Fabricating new-task details | Facts only. "Unknown" (translated to `config.bodyLanguage`) is valid. |
 | Templates from memory | Always read `process.md` + `body-templates.md` + `config.local.yaml`. |
+| Creating a ticket without an estimate ("I'll ask later", analog of an existing ticket, auto mode) | Step 8 of `process.md` is a hard gate: `timetracking.originalEstimate` in the create payload, or an explicit user "skip" for this ticket. For analog tickets propose the source ticket's estimate. Silence ≠ skip. |
 | Reading hardcoded field IDs from skill files | All field IDs live in `config.local.yaml`. Skill files never name a specific `customfield_*`. |
